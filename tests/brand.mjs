@@ -1,0 +1,103 @@
+// Brand DNA: versionamento, aprovação humana, hipótese≠regra, arquivos, trava para criativos. Banco e pasta ISOLADOS.
+import fs from "node:fs"; import os from "node:os"; import path from "node:path";
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "brand-"));
+process.env.TURSO_DATABASE_URL = "file:" + path.join(dir, "t.db").replace(/\\/g, "/");
+process.env.BRAND_ASSET_DIR = path.join(dir, "assets");
+const { query, run, getDb } = await import("@/lib/db");
+const B = await import("@/lib/brand");
+const { defineAgentTool, runAgentTool } = await import("@/lib/agent-tools");
+const { sniffAsset } = await import("@/lib/brand-defs");
+let ok = 0, bad = 0;
+const t = (n, c) => { if (c) ok++; else { bad++; console.log("FAIL", n); } };
+const rej = (p) => p.then(() => false, (e) => e);
+await getDb();
+const H = "Luiza", A = "agente:criativo";
+t("nenhum valor oficial pré-cadastrado", (await query("SELECT COUNT(*) n FROM brand_items"))[0].n === 0);
+t("sem DNA: não está pronto", !(await B.brandDnaStatus()).ready);
+// agente só propõe
+const idA = await B.createItem({ kind: "paleta", title: "Paleta sugerida", body: "#123456", rule_level: "obrigatoria" }, A);
+const [a] = await query("SELECT * FROM brand_items WHERE id=?", [idA]);
+t("agente nasce como rascunho + hipótese (ignora 'obrigatoria')", a.status === "rascunho" && a.rule_level === "hipotese");
+t("agente não aprova", (await rej(B.approveItem(idA, A)))?.code === "BRAND_INVALIDO");
+t("agente não arquiva", (await rej(B.archiveItem(idA, A)))?.code === "BRAND_INVALIDO");
+t("rascunho não aparece para consulta dos agentes", (await B.approvedItems()).length === 0);
+// oficial exige fonte
+t("oficial sem fonte não aprova", (await rej(B.approveItem(idA, H)))?.code === "BRAND_INVALIDO");
+await B.editItem(idA, { title: "Paleta", body: "cores confirmadas pela diretoria (fictício)", source: "Manual da marca v1 (fictício)" }, H);
+t("edição incrementa versão e volta a rascunho", (await query("SELECT version,status FROM brand_items WHERE id=?", [idA]))[0].version === 2);
+await B.approveItem(idA, H, { level: "obrigatoria" });
+const [a2] = await query("SELECT * FROM brand_items WHERE id=?", [idA]);
+t("humano aprova e promove com responsável/data", a2.status === "aprovado" && a2.rule_level === "obrigatoria" && a2.approved_by === H && a2.approved_at);
+t("histórico registra criação, edição e aprovação", (await B.itemHistory(idA)).map((h) => h.action).join("|").includes("promovido"));
+t("histórico imutável (UPDATE)", !!(await rej(run("UPDATE brand_versions SET actor='x'"))));
+t("histórico imutável (DELETE)", !!(await rej(run("DELETE FROM brand_versions"))));
+// editar item aprovado tira a aprovação
+await B.editItem(idA, { body: "outra cor" }, A);
+t("editar item aprovado exige nova aprovação", (await query("SELECT status,approved_by FROM brand_items WHERE id=?", [idA]))[0].status === "rascunho");
+await B.editItem(idA, { body: "cores confirmadas pela diretoria (fictício)" }, H); await B.approveItem(idA, H);
+// hipótese não vira regra sozinha
+const idH = await B.createItem({ kind: "estrategia", title: "Gancho com pergunta", body: "testar" }, A);
+t("hipótese de agente não vira regra automaticamente", (await query("SELECT rule_level FROM brand_items WHERE id=?", [idH]))[0].rule_level === "hipotese");
+t("agente não promove", (await rej(B.approveItem(idH, A, { level: "obrigatoria" })))?.code === "BRAND_INVALIDO");
+t("validações: tipo, título, link http", [await rej(B.createItem({ kind: "x", title: "a" }, H)), await rej(B.createItem({ kind: "tom_de_voz", title: " " }, H)), await rej(B.createItem({ kind: "tom_de_voz", title: "a", url: "http://x.com" }, H)), await rej(B.createItem({ kind: "tom_de_voz", title: "a", url: "javascript:alert(1)" }, H))].every((e) => e?.code === "BRAND_INVALIDO"));
+// arquivos
+const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40)]);
+t("PNG real aceito", sniffAsset(png).ok);
+t("HTML com nome .png recusado", !sniffAsset(Buffer.from("<script>alert(1)</script>")).ok);
+t("SVG recusado", !sniffAsset(Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'><script/></svg>")).ok);
+t("EXE recusado", !sniffAsset(Buffer.concat([Buffer.from("MZ"), Buffer.alloc(50)])).ok);
+t("arquivo > 5 MB recusado", !sniffAsset(Buffer.concat([png, Buffer.alloc(5 * 1024 * 1024)])).ok);
+t("vazio recusado", !sniffAsset(Buffer.alloc(0)).ok);
+const idL = await B.createItem({ kind: "logotipo", title: "Logo (fictício)", file: png, source: "arquivo da diretoria (fictício)" }, H);
+const [l] = await query("SELECT * FROM brand_items WHERE id=?", [idL]);
+t("arquivo salvo com nome do hash (sem path traversal)", /^[a-f0-9]{64}\.png$/.test(l.asset_file) && fs.existsSync(B.assetPath(l.asset_file)));
+t("assetPath recusa traversal", B.assetPath("../../garimpo.db") === null && B.assetPath("..\\x.png") === null);
+t("upload inválido não cria item", (await rej(B.createItem({ kind: "logotipo", title: "x", file: Buffer.from("MZ....") }, H)))?.code === "BRAND_INVALIDO");
+// trava para criativos
+let ran = 0;
+defineAgentTool({ name: "criativo", op: "gerar", opts: { visual: true }, handler: async () => { ran++; return "ok"; } });
+defineAgentTool({ name: "pesquisa", op: "pesquisar", handler: async () => { ran += 10; return "ok"; } });
+await run("UPDATE permissions SET status='permitida',approved_by='Luiza',approved_at='2026-12-01',evidence='fictício' WHERE store='shopee' AND perm_key='descoberta'");
+t("criativo sem DNA completo é bloqueado", (await rej(runAgentTool("criativo", { store: "shopee" })))?.code === "BRAND_DNA_AUSENTE" && ran === 0);
+t("pesquisa autorizada NÃO depende do Brand DNA", (await runAgentTool("pesquisa", { store: "shopee" })) === "ok" && ran === 10);
+await B.approveItem(idL, H, { level: "obrigatoria" });
+t("ainda falta tipografia", !(await B.brandDnaStatus()).ready && (await B.brandDnaStatus()).missing.join() === "tipografia");
+const idT = await B.createItem({ kind: "tipografia", title: "Fontes (fictício)", body: "fonte X", source: "manual (fictício)" }, H);
+await B.approveItem(idT, H, { level: "preferencia" });
+t("tipografia como 'preferência' não basta (precisa ser regra obrigatória)", !(await B.brandDnaStatus()).ready);
+await B.approveItem(idT, H, { level: "obrigatoria" });
+await B.approveItem(idA, H, { level: "obrigatoria" });
+t("com paleta+tipografia+logotipo obrigatórios aprovados, fica pronto", (await B.brandDnaStatus()).ready);
+t("criativo roda com DNA e permissão do que usa (gerar sem flags de permissão)", (await runAgentTool("criativo", { store: "shopee" })) === "ok");
+await run("UPDATE brand_items SET status='arquivado' WHERE kind='logotipo'");
+t("arquivar item exigido volta a bloquear", (await rej(runAgentTool("criativo", { store: "shopee" })))?.code === "BRAND_DNA_AUSENTE");
+// importação em lote
+const { importManifest } = await import("@/lib/brand-import");
+const imp = path.join(dir, "imp"); fs.mkdirSync(imp, { recursive: true }); fs.writeFileSync(path.join(imp, "a.png"), png); fs.writeFileSync(path.join(imp, "falso.png"), "<html>");
+const before = (await query("SELECT COUNT(*) n FROM brand_items"))[0].n;
+const ri = await importManifest({ items: [{ kind: "logotipo", title: "Imp A", file: "a.png", source: "fict", rule_level: "obrigatoria" }, { kind: "tom_de_voz", title: "Imp B", body: "x" }, { kind: "xx", title: "ruim" }, { kind: "logotipo", title: "fuga", file: "../../../Windows/win.ini" }, { kind: "logotipo", title: "falso", file: "falso.png" }] }, imp, { origin: "teste" });
+t("importação: válidos entram, inválidos listados, traversal recusado", ri.ok === 2 && ri.errors.length === 3 && ri.errors.some((e) => /fora da pasta/.test(e)));
+const imported = await query("SELECT status,created_by FROM brand_items WHERE created_by LIKE 'importacao:%'");
+t("importados entram SEMPRE como rascunho, autor identificado", imported.length === 2 && imported.every((x) => x.status === "rascunho" && x.created_by === "importacao:teste"));
+t("importação nunca aprova", (await query("SELECT COUNT(*) n FROM brand_items WHERE created_by LIKE 'importacao:%' AND approved_by IS NOT NULL"))[0].n === 0);
+t("simulação não grava", (await importManifest({ items: [{ kind: "tom_de_voz", title: "Sim" }] }, imp, { dryRun: true })).ok === 1 && (await query("SELECT COUNT(*) n FROM brand_items"))[0].n === before + 2);
+// referências e aprendizados
+const { listReferences, permanentLearnings, pendingLearnings } = await import("@/lib/brand");
+const M = { niche: "casa", format: "carrossel", analysis_authorized: true, authorization_note: "post próprio compartilhado manualmente", hook: "pergunta inicial", composition: "foto grande + título curto", strategy: "lista numerada", metrics: [{ name: "salvamentos", value: "120", source: "Insights do próprio perfil", verified_at: "2026-12-10" }] };
+const r1 = await B.createItem({ kind: "ref_instagram", title: "Ref A", url: "https://www.instagram.com/p/FICT/", meta: M }, H);
+t("referência com análise autorizada e métrica verificada é aceita", (await listReferences()).some((r) => r.id === r1 && r.meta.metrics[0].value === "120"));
+t("análise SEM autorização é recusada", (await rej(B.createItem({ kind: "ref_externa", title: "X", meta: { ...M, analysis_authorized: false } }, H)))?.code === "BRAND_INVALIDO");
+t("análise sem a base da autorização é recusada", (await rej(B.createItem({ kind: "ref_externa", title: "X", meta: { ...M, authorization_note: "" } }, H)))?.code === "BRAND_INVALIDO");
+t("métrica sem fonte/data é recusada", (await rej(B.createItem({ kind: "ref_externa", title: "X", meta: { ...M, metrics: [{ name: "curtidas", value: "10" }] } }, H)))?.code === "BRAND_INVALIDO");
+t("nicho/formato inválidos recusados", (await rej(B.createItem({ kind: "ref_externa", title: "X", meta: { niche: "armas" } }, H)))?.code === "BRAND_INVALIDO");
+await B.createItem({ kind: "ref_externa", title: "Ref B", meta: { niche: "moda", format: "story", analysis_authorized: false } }, H);
+t("filtro por nicho e formato", (await listReferences({ niche: "casa" })).length === 1 && (await listReferences({ format: "story" })).length === 1 && (await listReferences({ niche: "casa", format: "story" })).length === 0);
+const la = await B.createItem({ kind: "aprendizado", title: "Perguntas no início retêm mais", body: "observado em Ref A", meta: { refs: [r1], scope: "gancho" } }, "agente:criativo");
+t("aprendizado proposto por agente nasce como hipótese em rascunho (não é permanente)", (await pendingLearnings()).some((x) => x.id === la && x.rule_level === "hipotese") && (await permanentLearnings()).length === 0);
+t("agente não aprova aprendizado", (await rej(B.approveItem(la, "agente:criativo", { level: "obrigatoria" })))?.code === "BRAND_INVALIDO");
+await B.approveItem(la, H, { level: "hipotese" });
+t("aprovado como hipótese continua NÃO permanente", (await permanentLearnings()).length === 0);
+await B.editItem(la, { body: "confirmado em 3 posts próprios" }, H); await B.approveItem(la, H, { level: "preferencia" });
+t("só a aprovação humana como preferência/regra torna o aprendizado permanente", (await permanentLearnings()).some((x) => x.id === la && x.meta.refs[0] === r1));
+console.log(`brand: ${ok}/${ok + bad}`);
+setTimeout(() => process.exit(bad ? 1 : 0), 200);

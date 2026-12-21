@@ -1,0 +1,21 @@
+// Testes da tabela operação→permissões dos agentes (módulo puro, sem banco).
+import { requiredPerms, decide, AGENT_OPS } from "../src/lib/agent-ops.js";
+let ok = 0, bad = 0;
+const t = (n, c) => { if (c) ok++; else { bad++; console.log("FAIL", n); } };
+const allow = (...ks) => Object.fromEntries(ks.map((k) => [k, { allowed: true }]));
+t("op desconhecida nega", !decide("apagar", {}, {}).allowed);
+t("publicar sempre nega, mesmo com tudo permitido", !decide("publicar", { canal: "instagram" }, allow("instagram", "automacao_publicacoes", "publicar_site")).allowed);
+t("agendar sempre nega", !decide("agendar", { canal: "instagram" }, allow("instagram", "automacao_publicacoes")).allowed);
+t("canal desconhecido nega", !decide("gerar", { canal: "tiktok_live" }, {}).allowed);
+t("sem avaliação = nega (ausência ≠ autorização)", !decide("armazenar", {}, {}).allowed);
+t("armazenar com permissão ok", decide("armazenar", {}, allow("armazenar_dados")).allowed);
+t("coletar exige api+consultas+armazenar", requiredPerms("coletar").perms.length === 3);
+t("coletar com 2 de 3 nega", !decide("coletar", {}, allow("api_oficial", "consultas_api")).allowed);
+t("gerar com IA e imagem exige ia+imagens", ["ia", "imagens"].every((k) => requiredPerms("gerar", { usaIA: true, usaImagem: true }).perms.includes(k)));
+t("gerar com imagem sem permissão imagens nega", !decide("gerar", { usaImagem: true }, allow("ia")).allowed);
+t("exportar para instagram exige permissão instagram", !decide("exportar", { canal: "instagram" }, {}).allowed && decide("exportar", { canal: "instagram" }, allow("instagram")).allowed);
+t("preço exige precos", !decide("gerar", { usaPreco: true }, {}).allowed);
+t("pesquisar exige descoberta", requiredPerms("pesquisar").perms[0] === "descoberta");
+t("toda op listada é tratada", AGENT_OPS.every((o) => requiredPerms(o).ok !== undefined));
+console.log(`agentops: ${ok}/${ok + bad}`);
+process.exit(bad ? 1 : 0);

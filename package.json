@@ -1,0 +1,43 @@
+{
+  "name": "garimpo-society",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "site:gerar": "node scripts/gerar-site.mjs",
+    "site:previa": "node scripts/gerar-site.mjs --previa && node scripts/servir-site.mjs dist-previa 4000",
+    "site:servir": "node scripts/servir-site.mjs dist 4000",
+    "backup": "node scripts/backup.mjs",
+    "backup:verify": "node scripts/backup.mjs verify",
+    "backup:restore-test": "node scripts/backup.mjs restore-test",
+    "test:backup": "node tests/backup.mjs",
+    "test:agentops": "node tests/agentops.mjs",
+    "test:runtime": "node tests/runtime.mjs",
+    "test:agentapi": "node tests/agentapi.mjs",
+    "runtime": "node scripts/runtime-start.mjs",
+    "runtime:ctl": "node scripts/runtime-ctl.mjs",
+    "test:operacional": "node tests/operacional.mjs",
+    "test:studio": "node --import ./tests/lib/alias.mjs tests/studio.mjs && node tests/studioui.mjs",
+    "test:models": "node tests/models.mjs",
+    "test:backupbrand": "node --import ./tests/lib/alias.mjs tests/backupbrand.mjs",
+    "test:brand": "node --import ./tests/lib/alias.mjs tests/brand.mjs && node tests/brandui.mjs",
+    "test:agentgov": "node --import ./tests/lib/alias.mjs tests/agentgov.mjs",
+    "test:gov": "node tests/governance.mjs",
+    "test:sec": "node tests/security.mjs",
+    "test:painel": "node tests/e2e/painel.mjs && node tests/e2e/crumbs.mjs",
+    "verify": "node tests/verify.mjs"
+  },
+  "dependencies": {
+    "@libsql/client": "^0.18.0",
+    "bcryptjs": "^3.0.3",
+    "jose": "^6.3.1",
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.0"
+  }
+}

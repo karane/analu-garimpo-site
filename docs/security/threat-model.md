@@ -1,0 +1,2 @@
+# Modelo de ameaças (resumo)
+Ativos: contas de afiliada e links; painel; permissões de conformidade; reputação. Atores: bot/visitante, atacante de força bruta, quem rouba cookie, dependência comprometida, conteúdo externo malicioso (prompt injection), erro humano. Controles: ver security-audit.md. Riscos residuais: HTTPS/WAF dependem da hospedagem; distribuição de chaves de MFA depende da administradora.
