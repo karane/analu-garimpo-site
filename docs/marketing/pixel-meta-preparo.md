@@ -1,5 +1,7 @@
 # Pixel da Meta: preparo (NADA INSTALADO)
 
+> 21/12/2026: instalado **no site estático** por pedido direto, sem aviso de cookies (ver docs/operacao/site-estatico.md). O texto abaixo é o histórico e segue valendo para o app Next.
+
 Estado em 17/12/2026: o Pixel **não está instalado**. Decisão consciente da Analu de usar o Pixel; falta o número dele. Este documento é o rascunho para ela aprovar antes de qualquer instalação.
 
 ## O que preciso da Analu

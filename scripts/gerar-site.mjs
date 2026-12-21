@@ -78,7 +78,11 @@ const grupo = dados.site.grupo_whatsapp && /^https:\/\/chat\.whatsapp\.com\/[A-Z
 const insta = /^[A-Za-z0-9._]{1,30}$/.test(dados.site.instagram || "") ? dados.site.instagram : null;
 const fotoTopo = dados.site.foto_topo && arquivo(dados.site.foto_topo) ? dados.site.foto_topo : null;
 if (!insta) erros.push("site.instagram vazio ou inválido em data/ofertas.json (o Instagram é um dos dois destinos do site)");
-if (dados.site.pixel?.id) avisos.push("Pixel: há um número no arquivo, mas a versão estática ainda não carrega Pixel. Nada será carregado.");
+// Pixel da Meta: só entra com número válido e "aprovado": true em site.pixel.
+const pixel = dados.site.pixel?.aprovado === true && /^\d{8,20}$/.test(String(dados.site.pixel.id || "")) ? String(dados.site.pixel.id) : null;
+if (dados.site.pixel?.id && !pixel) avisos.push("Pixel: número inválido ou sem aprovação. Nada será carregado.");
+const pixelHead = pixel ? `<script src="/assets/pixel.js" data-pixel="${pixel}"></script>\n` : "";
+const pixelNoscript = pixel ? `<noscript><img height="1" width="1" style="display:none" alt="" src="https://www.facebook.com/tr?id=${pixel}&amp;ev=PageView&amp;noscript=1"></noscript>\n` : "";
 
 const rel = "sponsored nofollow noopener";
 const precoHtml = (c, cls) => !c.temPreco ? "" :
@@ -142,9 +146,9 @@ const shell = (titulo, desc, corpo, extraBody = "") => `<!DOCTYPE html>
 <meta name="description" content="${esc(desc)}">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/assets/estilo.css">
-</head>
+${pixelHead}</head>
 <body>
-${previa ? `<p class="previa">PRÉVIA LOCAL: mostra itens inativos. Não é o que vai ao ar.</p>` : ""}${corpo}
+${pixelNoscript}${previa ? `<p class="previa">PRÉVIA LOCAL: mostra itens inativos. Não é o que vai ao ar.</p>` : ""}${corpo}
 ${extraBody}</body>
 </html>
 `;
@@ -211,7 +215,7 @@ const priv = shell("Privacidade e links de afiliados | Garimpo Society", "Como e
 <h2>O que este site registra</h2>
 <ul>
 <li><strong>Cliques e visualizações:</strong> este site não conta cliques nem visualizações e não guarda dados de quem visita.</li>
-<li><strong>Cookies:</strong> o site não usa cookies, nem de rastreamento nem de publicidade, e não usa Google Analytics, pixels ou ferramentas semelhantes.</li>
+${pixel ? `<li><strong>Cookies:</strong> o site usa o Pixel da Meta, que usa cookies e registra a visita e os cliques nos botões do grupo do WhatsApp e nas ofertas, para medir resultados e montar públicos de anúncios. A compra acontece na plataforma da loja, fora do site.</li>` : `<li><strong>Cookies:</strong> o site não usa cookies, nem de rastreamento nem de publicidade, e não usa Google Analytics, pixels ou ferramentas semelhantes.</li>`}
 <li><strong>Hospedagem:</strong> o serviço que hospeda o site pode registrar dados técnicos de acesso (como endereço IP) em seus próprios registros, para segurança e operação.</li>
 <li><strong>Imagens e vídeos:</strong> são arquivos do próprio site, não vêm de servidores de terceiros.</li>
 </ul>
@@ -224,7 +228,7 @@ const priv = shell("Privacidade e links de afiliados | Garimpo Society", "Como e
 // ---------- checagens do texto gerado ----------
 for (const [nome, html] of [["index", home], ["privacidade", priv]]) {
   if (/[\u2014\u2013]/.test(html)) erros.push(`${nome}: há travessão no texto da página`);
-  if (/pinterest|youtube|facebook|tiktok\.com\/@/i.test(html)) erros.push(`${nome}: menção a destino que não faz parte do site`);
+  if (/pinterest|youtube|facebook|tiktok\.com\/@/i.test(html.replace(pixelNoscript, ""))) erros.push(`${nome}: menção a destino que não faz parte do site`);
 }
 if (!/Publicidade · Link de afiliada/.test(home) && cards.length) erros.push("rótulo de publicidade ausente");
 
@@ -244,7 +248,7 @@ for (const m of copiar) {
   if (videosBase && ehVideo(m)) { fs.mkdirSync(videosOut, { recursive: true }); fs.copyFileSync(path.join(siteDir, m), path.join(videosOut, path.basename(m))); }
   else fs.copyFileSync(path.join(siteDir, m), path.join(out, m));
 }
-{ let h = fs.readFileSync(path.join(siteDir, "_headers"), "utf8"); if (videosOrigem) h = h.replace("media-src 'self'", `media-src 'self' ${videosOrigem}`); fs.writeFileSync(path.join(out, "_headers"), h); }
+{ let h = fs.readFileSync(path.join(siteDir, "_headers"), "utf8"); if (videosOrigem) h = h.replace("media-src 'self'", `media-src 'self' ${videosOrigem}`); if (pixel) h = h.replace("script-src 'self'", "script-src 'self' https://connect.facebook.net").replace("img-src 'self' data:", "img-src 'self' data: https://www.facebook.com").replace("connect-src 'none'", "connect-src https://www.facebook.com https://connect.facebook.net"); fs.writeFileSync(path.join(out, "_headers"), h); }
 fs.writeFileSync(path.join(out, "robots.txt"), previa ? "User-agent: *\nDisallow: /\n" : "User-agent: *\nAllow: /\n");
 
 let n = 0, bytes = 0;

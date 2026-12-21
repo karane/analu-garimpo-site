@@ -16,11 +16,13 @@ const pv = build(real, ["--previa"]); t("prévia: 36 cards (os 2 da SHEIN ficam 
 t("prévia tem faixa de aviso e robots bloqueia", /PRÉVIA LOCAL/.test(pv.html) && /Disallow: \//.test(fs.readFileSync(path.join(pv.out, "robots.txt"), "utf8")));
 t("rótulo de publicidade em todo card", (pv.html.match(/Publicidade · Link de afiliada/g) || []).length >= 36);
 t("Instagram @anapetriz aparece no topo e no rodapé", (pv.html.match(/instagram\.com\/anapetriz\//g) || []).length === 2);
-t("sem travessão nem destinos proibidos", !/[\u2014\u2013]/.test(pv.html) && !/pinterest|youtube|facebook|tiktok\.com\/@/i.test(pv.html));
+t("sem travessão nem destinos proibidos", !/[\u2014\u2013]/.test(pv.html) && !/pinterest|youtube|facebook|tiktok\.com\/@/i.test(pv.html.replace(/<noscript>.*?<\/noscript>/g, "")));
 const hosts = new Set([...pv.html.matchAll(/href="https:\/\/([^\/"]+)/g)].map((m) => m[1]));
 t("links externos só de Instagram, grupo e Shopee", [...hosts].every((h) => ["www.instagram.com", "chat.whatsapp.com", "s.shopee.com.br"].includes(h)));
 t("aviso de comissão e critério presentes", /Os links são meus: eu ganho comissão/.test(pv.html) && /Eu só mostro o que eu garimpei de verdade/.test(pv.html));
-t("sem Pixel, sem rede para terceiros", !/fbevents|facebook|fbq/.test(pv.html + fs.readFileSync(path.join(pv.out, "assets", "app.js"), "utf8")));
+t("Pixel no head e CSP liberando a Meta", /<script src="\/assets\/pixel\.js" data-pixel="\d+"><\/script>\n<\/head>/.test(pv.html) && /pixel\.js/.test(fs.readFileSync(path.join(pv.out, "privacidade", "index.html"), "utf8")) && /connect-src https:\/\/www\.facebook\.com/.test(fs.readFileSync(path.join(pv.out, "_headers"), "utf8")));
+const sp = clone(); sp.site.pixel.aprovado = false; const semPx = build(sp);
+t("sem aprovação: sem Pixel, sem rede para terceiros", semPx.status === 0 && !/pixel\.js|facebook|fbq/.test(semPx.html) && /connect-src 'none'/.test(fs.readFileSync(path.join(semPx.out, "_headers"), "utf8")));
 const files = []; (function w(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); e.isDirectory() ? w(p) : files.push(p); } })(pv.out);
 t("nenhum arquivo passa de 25 MiB", files.every((f) => fs.statSync(f).size < 25 * 1048576) && files.length < 20000);
 
@@ -71,9 +73,9 @@ t("endereço http ou com porta é recusado", build(real, ["--videos-base", "http
 // 3) navegador: prazo de 7 dias sem republicar, vídeo, destinos
 const srv = spawn("node", ["scripts/servir-site.mjs", pv.out, "4010"], { cwd: root, stdio: "ignore" });
 await new Promise((r) => setTimeout(r, 800));
-const br = await chromium.launch({ channel: "chrome" });
+const br = await chromium.launch({ channel: "chrome", args: ["--host-resolver-rules=MAP *.facebook.com 0.0.0.0, MAP *.facebook.net 0.0.0.0"] });
 try {
-  const abre = async (iso) => { const p = await (await br.newContext({ viewport: { width: 390, height: 800 } })).newPage(); p.errs = []; p.on("console", (m) => m.type() === "error" && p.errs.push(m.text())); p.on("pageerror", (e) => p.errs.push(String(e))); await p.clock.install({ time: new Date(iso) }); await p.goto("http://localhost:4010/"); await p.waitForTimeout(500); return p; };
+  const abre = async (iso) => { const p = await (await br.newContext({ viewport: { width: 390, height: 800 } })).newPage(); p.errs = []; await p.context().route(/facebook\.(com|net)/, (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: "" })); p.on("console", (m) => m.type() === "error" && p.errs.push(m.text())); p.on("pageerror", (e) => p.errs.push(String(e))); await p.clock.install({ time: new Date(iso) }); await p.goto("http://localhost:4010/"); await p.waitForTimeout(500); return p; };
   const vis = (p, sel) => p.evaluate((s) => [...document.querySelectorAll(s)].filter((e) => e.offsetParent).length, sel);
   let p = await abre("2026-12-18T12:00:00-03:00");
   t("dentro do prazo: cards mostram preço com a data", (await vis(p, ".oc.fresh .pr-fresh")) > 0 && /conferido em 1[456]\/12/.test(await p.locator(".pr-fresh").first().innerText()));
@@ -84,6 +86,20 @@ try {
   t("sem rolagem lateral no celular", await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   t("vídeos: mudos, em loop", await p.evaluate(() => [...document.querySelectorAll(".vcard video")].every((v) => v.muted && v.loop)));
   t("card inteiro clicável em nova aba", await p.evaluate(() => [...document.querySelectorAll(".oc-cta")].every((a) => a.target === "_blank" && /sponsored/.test(a.rel))));
+  const ev = await p.evaluate(() => {
+    document.addEventListener("click", (e) => e.preventDefault()); // o teste não abre as lojas
+    document.querySelector(".cta").click(); const b = document.querySelector(".oc-cta"); b.click();
+    return { fila: window.fbq.queue.map((a) => Array.from(a)), nome: b.closest(".oc").querySelector("h3").textContent };
+  });
+  const nomes = ev.fila.map((a) => a[1]);
+  t("Pixel: PageView, Lead no grupo e CliqueOferta com o nome do produto", nomes.includes("PageView") && nomes.filter((n) => n === "Lead").length === 1 && ev.fila.some((a) => a[1] === "CliqueOferta" && a[2].produto === ev.nome));
+  const vid = await p.evaluate(() => {
+    const card = document.querySelector(".vcard"), antes = window.fbq.queue.length;
+    card.querySelector(".vbody").click(); card.querySelector(".vfscta").click();
+    return { novos: window.fbq.queue.slice(antes).map((a) => Array.from(a)), nome: card.querySelector("h3").textContent };
+  });
+  t("Pixel: botões 'Ver na loja' dos vídeos disparam CliqueOferta com o nome", vid.novos.length === 2 && vid.novos.every((a) => a[1] === "CliqueOferta" && a[2].produto === vid.nome));
+  t("privacidade fala do Pixel da Meta", /o site usa o Pixel da Meta/.test(fs.readFileSync(path.join(pv.out, "privacidade", "index.html"), "utf8")));
   await p.locator(".vcard video").first().scrollIntoViewIfNeeded(); await p.waitForTimeout(900);
   t("vídeo visível toca; fora da tela pausa", await p.evaluate(() => { const v = document.querySelectorAll(".vcard video"); return !v[0].paused && v[v.length - 1].paused; }));
   await p.close();

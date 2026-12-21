@@ -31,8 +31,9 @@ da conferência (Brasília), o preço some e o card mostra "Ver o preço de hoje
 
 ## Cabeçalhos e privacidade
 `site/_headers` define CSP estrita (só arquivos do próprio site, sem rede para terceiros), nosniff e frame-ancestors none.
-Não há cookies, contagem de cliques, Pixel ou análise. O número do Pixel (`site.pixel`) fica vazio; o Pixel só será ligado com o número e
-a aprovação da titular (ainda não implementado na versão estática). A página `/privacidade/` é rascunho até ela aprovar.
+Pixel da Meta ligado por pedido de 21/12/2026 (`site.pixel` com número e `aprovado: true`): `site/assets/pixel.js` envia PageView, Lead
+(clique no grupo) e CliqueOferta (botões "Ver a oferta" e "Ver na loja" dos vídeos, com o nome do produto), sem aviso de cookies. Com o Pixel, a CSP libera só a Meta.
+O parágrafo de cookies de `/privacidade/` informa o Pixel.
 
 ## Publicar (ainda NÃO feito)
 Cloudflare Pages: comando de build `node scripts/gerar-site.mjs`, pasta de saída `dist`. Nada foi criado nem publicado.
