@@ -4,6 +4,8 @@ import { chromium } from "playwright-core";
 const root = path.resolve(import.meta.dirname, ".."), tmp = fs.mkdtempSync(path.join(os.tmpdir(), "estatico-"));
 let ok = 0, bad = 0; const t = (n, c) => { c ? ok++ : bad++; console.log((c ? "PASS " : "FAIL ") + n); };
 const real = JSON.parse(fs.readFileSync(path.join(root, "data", "ofertas.json"), "utf8"));
+// os testes de vídeo ligam a seção; o arquivo real a deixa desligada
+const semVideos = real.site.videos_na_home === false; real.site.videos_na_home = true;
 let seq = 0;
 const build = (dados, args = []) => { const f = path.join(tmp, "d.json"), out = path.join(tmp, "out" + seq++); fs.writeFileSync(f, JSON.stringify(dados)); const r = spawnSync("node", ["scripts/gerar-site.mjs", "--dados", f, "--saida", out, ...args], { cwd: root, encoding: "utf8" }); return { ...r, out, html: fs.existsSync(path.join(out, "index.html")) ? fs.readFileSync(path.join(out, "index.html"), "utf8") : "" }; };
 const clone = () => { const x = JSON.parse(JSON.stringify(real)); x.itens.forEach((i) => { i.ativo = false; delete i.home; }); return x; }; // testes de regra partem de tudo inativo
@@ -27,6 +29,9 @@ const sp = clone(); sp.site.pixel.aprovado = false; const semPx = build(sp);
 t("sem aprovação: sem Pixel, sem rede para terceiros", semPx.status === 0 && !/pixel\.js|facebook|fbq/.test(semPx.html) && /connect-src 'none'/.test(fs.readFileSync(path.join(semPx.out, "_headers"), "utf8")));
 const files = []; (function w(d) { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); e.isDirectory() ? w(p) : files.push(p); } })(pv.out);
 t("nenhum arquivo passa de 25 MiB", files.every((f) => fs.statSync(f).size < 25 * 1048576) && files.length < 20000);
+
+const sv = JSON.parse(JSON.stringify(real)); sv.site.videos_na_home = !semVideos; const bs = build(sv);
+t("home real: sem seção de vídeos, com o link dos achados de hoje", bs.status === 0 && !/<video|Meus <em>/.test(bs.html) && /Confira os achados de hoje<\/a>/.test(bs.html));
 
 // 2) regras
 let d = clone(); d.itens.find((i) => i.n === 15).ativo = true; b = build(d);

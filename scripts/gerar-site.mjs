@@ -132,7 +132,7 @@ const cardVideo = (c) => {
 
 // Home enxuta: se houver itens com "home": true, só eles aparecem (vídeos, teaser e grade). Sem marcação, aparecem todos.
 const naHome = cards.some((c) => c.home) ? recentes.filter((c) => c.home) : recentes;
-const videos = cards.filter((c) => c.video && !c.encerrado && naHome.includes(c));
+const videos = dados.site.videos_na_home === false ? [] : cards.filter((c) => c.video && !c.encerrado && naHome.includes(c));
 const temDestaque = naHome.some((c) => c.destaque && !c.encerrado);
 const categoriasHome = CATEGORIAS.filter((cat) => naHome.some((c) => c.categoria === cat));
 const OFERTAS_HOJE = "https://garimposociety.linkdivulgador.com.br/";
@@ -179,7 +179,7 @@ const home = shell("Analu · Garimpo Society: achados e promoções", "Oi, eu so
   <figure class="confianca"><blockquote>Se eu não indicaria pra minha amiga, não posto. É simples assim.</blockquote><figcaption>com carinho, Analu 🤎</figcaption></figure>
   <p class="desce"><a href="#${naHome.length ? "hoje" : "ofertas"}">e os achados de hoje estão aqui embaixo <span aria-hidden="true">↓</span></a></p>
 </section>
-${naHome.length ? `<section class="hoje" id="hoje" aria-labelledby="titulo-hoje"><h2 id="titulo-hoje">achados de <em>hoje</em></h2><div class="ogrid">
+${naHome.length ? `<section class="hoje" id="hoje" aria-labelledby="titulo-hoje"><h2 id="titulo-hoje">achados de <em>hoje</em></h2><p class="hoje-link"><a class="btn ghost" href="${OFERTAS_HOJE}" target="_blank" rel="${rel}">Confira os achados de hoje</a></p><div class="ogrid">
 ${naHome.slice(0, 3).map(cardOferta).join("\n")}
 ${grupo ? `<div class="mais-grupo"><div class="borrado" aria-hidden="true"><i></i><i></i><i></i></div><div class="mais-txt"><p>o resto tá no grupo</p>${Entrar("cta-teaser", BOTAO_GRUPO)}</div></div>` : ""}
 </div></section>` : ""}
