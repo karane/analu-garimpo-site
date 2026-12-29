@@ -54,3 +54,6 @@ Decisão de 18/12/2026: página e fotos no Cloudflare Pages; vídeos no R2. O en
   (ou `dist-previa-videos/`), prontos para subir na raiz do bucket; a CSP ganha `media-src 'self' <endereço>`. Capas continuam no site.
 - O endereço precisa ser https, sem usuário, porta, `?` ou `#`; senão o build para.
 Nenhuma conta foi criada. Quando a conta existir: subir o conteúdo de `dist-videos/`, preencher `site.videos_base_url`, rodar `npm run site:gerar`.
+
+## Home enxuta
+Itens com `"home": true` em `data/ofertas.json` são os que aparecem na página inicial (vídeos, "achados de hoje" e grade). Sem nenhuma marcação, aparecem todos.

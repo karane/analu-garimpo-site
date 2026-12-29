@@ -52,6 +52,10 @@
     render(); hash(); addEventListener("hashchange", hash);
   }
 
+  // Botão flutuante: só aparece quando o botão do topo não está na tela
+  const flutua = $(".flutua"), ctaTopo = $(".topo .cta");
+  if (flutua && ctaTopo) new IntersectionObserver(([e]) => flutua.classList.toggle("escondida", e.isIntersecting)).observe(ctaTopo);
+
   // 4) Cupom
   document.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-cupom]"); if (!b) return;

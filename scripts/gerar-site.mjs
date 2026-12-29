@@ -130,8 +130,13 @@ const cardVideo = (c) => {
 </article>`;
 };
 
-const videos = cards.filter((c) => c.video && !c.encerrado);
-const temDestaque = abertos.some((c) => c.destaque);
+// Home enxuta: se houver itens com "home": true, só eles aparecem (vídeos, teaser e grade). Sem marcação, aparecem todos.
+const naHome = cards.some((c) => c.home) ? recentes.filter((c) => c.home) : recentes;
+const videos = cards.filter((c) => c.video && !c.encerrado && naHome.includes(c));
+const temDestaque = naHome.some((c) => c.destaque && !c.encerrado);
+const categoriasHome = CATEGORIAS.filter((cat) => naHome.some((c) => c.categoria === cat));
+const OFERTAS_HOJE = "https://garimposociety.linkdivulgador.com.br/";
+const BOTAO_GRUPO = "Quero entrar no grupo grátis";
 const Entrar = (cls, txt) => grupo ? `<a class="btn ${cls}" href="${esc(grupo)}" target="_blank" rel="nofollow noopener">${txt}</a>` : "";
 const instaUrl = insta ? `https://www.instagram.com/${insta}/` : null;
 const LEAD = "Eu garimpo casa, beleza e skincare pra ninguém pagar caro. Sou afiliada: eu não vendo nada, só mostro o que tá valendo a pena.";
@@ -156,16 +161,15 @@ ${extraBody}</body>
 const home = shell("Analu · Garimpo Society: achados e promoções", "Oi, eu sou a Analu. Achados e promoções no meu grupo do WhatsApp e no Instagram.", `
 <header class="nav" id="top"><div class="nav-in">
   <a class="brand" href="#top">Analu <em>Garimpo Society</em></a>
-  <nav class="cats" aria-label="Categorias">${CATEGORIAS.map((c) => `<a href="#cat-${c.toLowerCase()}">${c}</a>`).join("")}</nav>
+  <nav class="cats" aria-label="Categorias">${categoriasHome.map((c) => `<a href="#cat-${c.toLowerCase()}">${c}</a>`).join("")}</nav>
 </div></header>
 <main>
 <section class="topo" aria-labelledby="titulo-topo">
   ${fotoTopo ? `<div class="topo-foto"><img src="/${esc(fotoTopo)}" alt="Analu" width="800" height="1000" fetchpriority="high" decoding="async"></div>` : ""}
-  <p class="selo">grupo gratuito no WhatsApp</p>
   <p class="oi">oi, amiga! eu sou a Analu</p>
   <h1 id="titulo-topo">Os achados bons de verdade chegam antes no <em>seu WhatsApp</em></h1>
-  <p class="apoio">Cupom conferido, oferta que some rápido e skincare coreano sem pagar caro, direto no grupo, sem você precisar passar horas procurando.</p>
-  ${grupo ? `<div class="topo-cta"><a class="btn big cta" href="${esc(grupo)}" target="_blank" rel="nofollow noopener">entrar grátis no grupo 🤎</a><p class="fine">grátis pra sempre, só avisos meus, sem conversa infinita</p>${instaUrl ? `<a class="btn ghost cta2" href="${instaUrl}" target="_blank" rel="noopener">${icoInsta()} me acompanha no Instagram</a>` : ""}</div>` : ""}
+  <p class="apoio">Todo dia eu garimpo Shopee, SHEIN e Mercado Livre e mando no grupo só o que vale a pena, com preço e cupom conferidos. Quem tá no grupo pega antes de esgotar. Quem não tá, fica sabendo depois.</p>
+  ${grupo ? `<div class="topo-cta"><a class="btn big cta" href="${esc(grupo)}" target="_blank" rel="nofollow noopener">${BOTAO_GRUPO}</a><p class="fine">é grátis · só ofertas, sem bate-papo · sai quando quiser</p>${instaUrl ? `<a class="btn ghost cta2" href="${instaUrl}" target="_blank" rel="noopener">${icoInsta()} me acompanha no Instagram</a>` : ""}</div>` : ""}
   <ul class="dentro" aria-label="O que rola no grupo">
     <li><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9a2 2 0 0 0 0 6v3h18v-3a2 2 0 0 1 0-6V6H3z"/><path d="M9 6v12" stroke-dasharray="2 3"/></svg></span><h3>Cupom sem pegadinha</h3><p>Quando tem cupom, eu te digo o código e como usar. O que eu indico pessoalmente, eu confiro no carrinho antes de mandar.</p></li>
     <li><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.4 5.6L20 9.3l-4.4 3.9L17 19l-5-3-5 3 1.4-5.8L4 9.3l5.6-.7z"/></svg></span><h3>Achado do dia</h3><p>No grupo eu mando achados da Shopee, Mercado Livre, SHEIN e TikTok Shop, sempre com preço que vale a pena e a data em que conferi. Aqui embaixo, por enquanto, a grade é da Shopee.</p></li>
@@ -173,24 +177,29 @@ const home = shell("Analu · Garimpo Society: achados e promoções", "Oi, eu so
     <li><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"/><path d="M9 20v-6h6v6"/></svg></span><h3>Casa, beleza e skincare</h3><p>Do coreano ao organizador de cozinha, só entra o que eu indicaria pra uma amiga.</p></li>
   </ul>
   <figure class="confianca"><blockquote>Se eu não indicaria pra minha amiga, não posto. É simples assim.</blockquote><figcaption>com carinho, Analu 🤎</figcaption></figure>
-  <p class="desce"><a href="#${videos.length ? "videos" : "ofertas"}">e os achados de hoje estão aqui embaixo <span aria-hidden="true">↓</span></a></p>
+  <p class="desce"><a href="#${naHome.length ? "hoje" : "ofertas"}">e os achados de hoje estão aqui embaixo <span aria-hidden="true">↓</span></a></p>
 </section>
+${naHome.length ? `<section class="hoje" id="hoje" aria-labelledby="titulo-hoje"><h2 id="titulo-hoje">achados de <em>hoje</em></h2><div class="ogrid">
+${naHome.slice(0, 3).map(cardOferta).join("\n")}
+${grupo ? `<div class="mais-grupo"><div class="borrado" aria-hidden="true"><i></i><i></i><i></i></div><div class="mais-txt"><p>o resto tá no grupo</p>${Entrar("cta-teaser", BOTAO_GRUPO)}</div></div>` : ""}
+</div></section>` : ""}
 ${videos.length ? `<section class="vids" id="videos"><p class="kicker">Olha isso</p><h2>Meus <em>vídeos</em></h2><div class="vrow">${videos.map(cardVideo).join("\n")}</div></section>` : ""}
 <section class="shelf" id="ofertas">
   <p class="kicker">Garimpei</p><h2>Mais <em>achados</em></h2>
   <p class="adhint">Os links são meus: eu ganho comissão se você comprar, sem pagar nada a mais por isso.</p>
-  ${cards.length === 0 ? `<p class="empty">Em breve, os primeiros achados por aqui.</p>` : `
+  ${naHome.length === 0 ? `<p class="empty">Em breve, os primeiros achados por aqui.</p>` : `
   ${temDestaque ? `<div class="tabs" role="tablist" aria-label="Ofertas"><button type="button" role="tab" data-aba="destaques" aria-selected="true" class="on">Destaques do dia</button><button type="button" role="tab" data-aba="recentes" aria-selected="false">Recentes</button></div>` : ""}
-  <div class="chips" aria-label="Categorias"><button type="button" data-cat="" aria-pressed="true" class="on">Tudo</button>${CATEGORIAS.map((c) => `<button type="button" data-cat="${c}" aria-pressed="false">${c}</button>`).join("")}</div>
+  <div class="chips" aria-label="Categorias"><button type="button" data-cat="" aria-pressed="true" class="on">Tudo</button>${categoriasHome.map((c) => `<button type="button" data-cat="${c}" aria-pressed="false">${c}</button>`).join("")}</div>
   <div class="ogrid" id="grade" data-aba-inicial="${temDestaque ? "destaques" : "recentes"}">
-${recentes.map(cardOferta).join("\n")}
+${naHome.map((c, i) => cardOferta(c) + (i === 7 && grupo ? `\n<div class="meio-cta">${Entrar("cta-meio", BOTAO_GRUPO)}</div>` : "")).join("\n")}
   </div>
   <p class="empty" id="vazio" hidden>Ainda não tem oferta nessa categoria. Volta já já.</p>
   <p><button type="button" class="btn ghost" id="mais" hidden>Ver mais achados</button></p>`}
+  <p><a class="btn ofertas-hoje" href="${OFERTAS_HOJE}" target="_blank" rel="${rel}">Ver as ofertas de hoje</a></p>
   <p class="adnotice" role="note"><strong>Publicidade.</strong> Eu ganho comissão quando você compra pelo meu link, e você não paga nada a mais por isso. A compra acontece direto na plataforma indicada em cada item.</p>
 </section>
 <section class="criterio" id="como-escolho"><p class="kicker">Meu critério</p><h2>Como eu <em>escolho</em></h2><p>${CRITERIO}</p></section>
-${grupo ? `<section class="panel"><h2>Vem pro meu grupo<br>de achados.</h2><p>As ofertas que eu garimpo chegam no seu WhatsApp. Só ofertas, sem bate-papo e sem corrente.</p>${Entrar("light big", "Entrar no grupo gratuito")}</section>` : ""}
+${grupo ? `<section class="panel"><h2>Vem pro meu grupo<br>de achados.</h2><p>As ofertas que eu garimpo chegam no seu WhatsApp. Só ofertas, sem bate-papo e sem corrente.</p>${Entrar("light big", BOTAO_GRUPO)}</section>` : ""}
 </main>
 <footer class="foot">
   <span class="brand">Analu <em>Garimpo Society</em></span>
@@ -199,7 +208,8 @@ ${grupo ? `<section class="panel"><h2>Vem pro meu grupo<br>de achados.</h2><p>As
   <p><strong>Aviso de afiliada:</strong> eu ganho comissão quando você compra pelo meu link, você não paga nada a mais por isso, e preço e estoque são da loja e podem mudar.</p>
   <p>O Garimpo Society é uma curadoria independente. Não é loja e não representa, nem é parceiro oficial ou endossado por nenhuma das plataformas citadas.</p>
   <p><a href="/privacidade/">Privacidade e links de afiliados</a></p>
-</footer>`, `<script src="/assets/app.js" defer></script>\n`);
+</footer>
+${Entrar("flutua", BOTAO_GRUPO)}`, `<script src="/assets/app.js" defer></script>\n`);
 
 const NAO_DEF = "Ainda não definido pelo responsável pelo site.";
 const priv = shell("Privacidade e links de afiliados | Garimpo Society", "Como este site trata dados e links de afiliada.", `
