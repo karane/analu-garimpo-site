@@ -19,7 +19,7 @@ const pv = build(real, ["--previa"]); t("prévia: 12 cards (os 2 da SHEIN ficam 
 t("prévia tem faixa de aviso e robots bloqueia", /PRÉVIA LOCAL/.test(pv.html) && /Disallow: \//.test(fs.readFileSync(path.join(pv.out, "robots.txt"), "utf8")));
 t("rótulo de publicidade em todo card", (pv.html.match(/Publicidade · Link de afiliada/g) || []).length >= 12);
 t("home sem ventilador, pistola e localizador", !/Ventilador|Pistola de Pintura|Localizador/.test(pv.html));
-t("Instagram @anapetriz aparece no topo e no rodapé", (pv.html.match(/instagram\.com\/anapetriz\//g) || []).length === 2);
+t("Instagram @anapetriz só no rodapé, sem competir com o botão do grupo", (pv.html.match(/instagram\.com\/anapetriz\//g) || []).length === 1);
 t("sem travessão nem destinos proibidos", !/[\u2014\u2013]/.test(pv.html) && !/pinterest|youtube|facebook|tiktok\.com\/@/i.test(pv.html.replace(/<noscript>.*?<\/noscript>/g, "")));
 const hosts = new Set([...pv.html.matchAll(/href="https:\/\/([^\/"]+)/g)].map((m) => m[1]));
 t("links externos só de Instagram, grupo e Shopee", [...hosts].every((h) => ["www.instagram.com", "chat.whatsapp.com", "s.shopee.com.br", "garimposociety.linkdivulgador.com.br"].includes(h)));
@@ -31,7 +31,7 @@ const files = []; (function w(d) { for (const e of fs.readdirSync(d, { withFileT
 t("nenhum arquivo passa de 25 MiB", files.every((f) => fs.statSync(f).size < 25 * 1048576) && files.length < 20000);
 
 const sv = JSON.parse(JSON.stringify(real)); sv.site.videos_na_home = !semVideos; const bs = build(sv);
-t("home real: sem seção de vídeos, com o link dos achados de hoje", bs.status === 0 && !/<video|Meus <em>/.test(bs.html) && /Confira os achados de hoje<\/a>/.test(bs.html));
+t("home real: sem seção de vídeos, com o link dos achados de hoje", bs.status === 0 && !/<video|Meus <em>/.test(bs.html) && /Ver os achados de hoje<\/a>/.test(bs.html) && /principalmente de <strong>skincare e cabelo/.test(bs.html));
 
 // 2) regras
 let d = clone(); d.itens.find((i) => i.n === 15).ativo = true; b = build(d);
@@ -63,10 +63,9 @@ t("vídeos: só os 4 da seleção da home", (pv.html.match(/<article class="vcar
 
 // 2c) topo novo
 const topo = (pv.html.match(/<section class="topo"[\s\S]*?<\/section>/) || [""])[0];
-const ordem = ["topo-foto", "oi, amiga! eu sou a Analu", "Os achados bons de verdade chegam antes no", "Todo dia eu garimpo", "Quero entrar no grupo grátis", "é grátis · só ofertas, sem bate-papo · sai quando quiser", "me acompanha no Instagram", "Cupom sem pegadinha</h3>", "Achado do dia</h3>", "Oferta que some rápido</h3>", "Casa, beleza e skincare</h3>", "Se eu não indicaria pra minha amiga, não posto. É simples assim.", "com carinho, Analu", "e os achados de hoje estão aqui embaixo"].map((x) => topo.indexOf(x));
+const ordem = ["topo-foto", "oi, amiga! eu sou a Analu", "Skincare e cabelo com preço bom", "Eu garimpo Shopee", "Quero entrar no grupo grátis", "é grátis · só ofertas, sem bate-papo · sai quando quiser", "Cupom explicado</h3>", "Só o que eu indicaria</h3>", "Aviso de preço bom</h3>", "com carinho, Analu"].map((x) => topo.indexOf(x));
 t("topo: tudo presente e na ordem pedida", ordem.every((i, k) => i >= 0 && (k === 0 || i > ordem[k - 1])));
 t("topo: botão leva ao link do grupo, em nova aba", /<a class="btn big cta" href="https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]+" target="_blank"/.test(topo));
-t("topo: botão do Instagram vazado, em nova aba, depois da letra pequena do grupo; texto das lojas deixa claro que são no grupo", /sai quando quiser<\/p><a class="btn ghost cta2" href="https:\/\/www\.instagram\.com\/anapetriz\/" target="_blank" rel="noopener"><svg[^>]*>.*?<\/svg> me acompanha no Instagram<\/a>/.test(topo) && /No grupo eu mando achados da Shopee, Mercado Livre, SHEIN e TikTok Shop/.test(topo) && /Aqui embaixo, por enquanto, a grade é da Shopee\./.test(topo) && /Quando tem cupom, eu te digo o código e como usar\. O que eu indico pessoalmente, eu confiro no carrinho antes de mandar\./.test(topo) && !/testei no carrinho/.test(topo));
 t("topo: sem número inventado, vaga, contador ou depoimento", !/restam|vagas|\d+\s*mil|mulheres|membros|depoimento|últimas|[0-9]+ pessoas/i.test(topo));
 t("topo: continua um só H1 e o resto da página segue (vídeos, ofertas, critério, rodapé)", (pv.html.match(/<h1/g) || []).length === 1 && pv.html.indexOf('id="videos"') > pv.html.indexOf('class="topo"') && /id="ofertas"/.test(pv.html) && /id="como-escolho"/.test(pv.html) && /Aviso de afiliada/.test(pv.html));
 
@@ -89,8 +88,7 @@ try {
   const vis = (p, sel) => p.evaluate((s) => [...document.querySelectorAll(s)].filter((e) => e.offsetParent).length, sel);
   let p = await abre("2026-12-18T12:00:00-03:00");
   t("dentro do prazo: cards mostram preço com a data", (await vis(p, ".oc.fresh .pr-fresh")) > 0 && /conferido em 1[456]\/12/.test(await p.locator(".pr-fresh").first().innerText()));
-  for (const [w, h] of [[360, 640], [390, 664]]) { const q = await (await br.newContext({ viewport: { width: w, height: h } })).newPage(); await q.goto("http://localhost:4010/"); await q.waitForTimeout(300); t(`botão do grupo aparece sem rolar (${w}x${h})`, await q.evaluate(() => { document.querySelector(".previa")?.remove(); return document.querySelector(".cta").getBoundingClientRect().bottom <= innerHeight; })); await q.close(); }
-  { const q = await (await br.newContext({ viewport: { width: 390, height: 844 } })).newPage(); await q.goto("http://localhost:4010/"); await q.waitForTimeout(300); const m = await q.evaluate(() => { const g = document.querySelector(".cta").getBoundingClientRect(), i = document.querySelector(".cta2").getBoundingClientRect(), f = document.querySelector(".topo-cta .fine").getBoundingClientRect(), cs = getComputedStyle(document.querySelector(".cta2")), cg = getComputedStyle(document.querySelector(".cta")); return { mesmaLarg: Math.abs(g.width - i.width) < 1, grupoMaior: g.height > i.height, ordem: g.bottom <= f.top + 1 && f.bottom <= i.top + 1, vazado: cs.backgroundColor === "rgba(0, 0, 0, 0)" && cs.borderTopWidth !== "0px", cheio: cg.backgroundColor !== "rgba(0, 0, 0, 0)", respiro: i.top - f.bottom >= 8 }; }); t("Instagram: mesma largura, menor, vazado, abaixo da letra pequena e com respiro; grupo cheio e primeiro", Object.values(m).every(Boolean)); await q.close(); }
+  for (const [w, h] of [[360, 640], [375, 667], [390, 664], [1366, 650]]) { const q = await (await br.newContext({ viewport: { width: w, height: h } })).newPage(); await q.goto("http://localhost:4010/"); await q.waitForTimeout(300); t(`botão do grupo aparece sem rolar (${w}x${h})`, await q.evaluate(() => { document.querySelector(".previa")?.remove(); return document.querySelector(".cta").getBoundingClientRect().bottom <= innerHeight; })); await q.close(); }
   for (const w of [320, 360, 390, 768, 1280]) { const q = await (await br.newContext({ viewport: { width: w, height: 800 } })).newPage(); await q.goto("http://localhost:4010/"); await q.waitForTimeout(250); t(`sem rolagem lateral em ${w}px`, await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await q.close(); }
   t("sem erro no console (CSP ok)", p.errs.length === 0);
   t("sem rolagem lateral no celular", await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -111,8 +109,8 @@ try {
   t("Pixel: botões 'Ver na loja' dos vídeos disparam CliqueOferta com o nome", vid.novos.length === 2 && vid.novos.every((a) => a[1] === "CliqueOferta" && a[2].produto === vid.nome));
   t("privacidade fala do Pixel da Meta", /o site usa o Pixel da Meta/.test(fs.readFileSync(path.join(pv.out, "privacidade", "index.html"), "utf8")));
   const leads = await p.evaluate(() => [...document.querySelectorAll('a[href^="https://chat.whatsapp.com/"]')].map((a) => { const antes = window.fbq.queue.length; a.click(); return { texto: a.textContent.trim(), ev: window.fbq.queue.slice(antes).map((x) => Array.from(x).join(" ")) }; }));
-  t("5 botões do grupo, mesmo texto, um Lead cada", leads.length === 5 && leads.every((l) => l.texto === "Quero entrar no grupo grátis" && l.ev.length === 1 && l.ev[0] === "track Lead"));
-  t("teaser: 3 cards reais + 1 borrado; CTA do meio depois do 8º", await p.evaluate(() => document.querySelectorAll(".hoje .oc").length === 3 && !!document.querySelector(".hoje .borrado") && [...document.querySelector("#grade").children].findIndex((e) => e.classList.contains("meio-cta")) === 8));
+  t("botões do grupo: 5, um Lead cada", leads.length === 5 && leads.every((l) => ["Quero entrar no grupo grátis", "Entrar no grupo"].includes(l.texto) && l.ev.length === 1 && l.ev[0] === "track Lead"));
+  t("achados de hoje só com o botão; CTA do meio depois do 8º", await p.evaluate(() => !document.querySelector(".hoje .oc") && !!document.querySelector(".hoje .hoje-link a") && [...document.querySelector("#grade").children].findIndex((e) => e.classList.contains("meio-cta")) === 8));
   t("flutuante escondido enquanto o botão do topo aparece", !(await p.locator(".flutua").isVisible()));
   await p.locator("#grade").scrollIntoViewIfNeeded(); await p.waitForTimeout(300);
   t("flutuante visível no celular ao rolar", await p.locator(".flutua").isVisible());
