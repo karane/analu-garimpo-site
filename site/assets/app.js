@@ -31,7 +31,7 @@
   // 3) Abas, categorias e "ver mais"
   const grade = $("#grade");
   if (grade) {
-    const cards = $$(".oc", grade), PAGINA = 12;
+    const cards = $$(".oc", grade), PAGINA = 16;
     let aba = grade.dataset.abaInicial, cat = "", limite = PAGINA;
     const render = () => {
       const lista = cards.filter((c) => (!cat || c.dataset.cat === cat) && (aba !== "destaques" || (c.dataset.destaque && !c.dataset.encerrado)));

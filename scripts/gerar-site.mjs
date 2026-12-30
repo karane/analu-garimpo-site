@@ -17,7 +17,7 @@ const AD_LABEL = "Publicidade · Link de afiliada";
 const CATEGORIAS = ["Casa", "Skincare", "Maquiagem", "Cabelo", "Moda"];
 const LOJAS = { shopee: "Shopee", tiktok_shop: "TikTok Shop", mercado_livre: "Mercado Livre", shein: "SHEIN" };
 const MAX_ARQ = 25 * 1024 * 1024, AVISO_VIDEO = 8 * 1024 * 1024;
-const PAGINA = 12;
+const PAGINA = 16;
 
 const erros = [], avisos = [];
 const dados = JSON.parse(fs.readFileSync(dataFile, "utf8"));
@@ -131,7 +131,7 @@ const cardVideo = (c) => {
 };
 
 // Home enxuta: se houver itens com "home": true, só eles aparecem (vídeos, teaser e grade). Sem marcação, aparecem todos.
-const naHome = cards.some((c) => c.home) ? recentes.filter((c) => c.home) : recentes;
+const naHome = cards.some((c) => c.home) ? recentes.filter((c) => c.home).sort((a, b) => (a.ordem ?? a.n) - (b.ordem ?? b.n)) : recentes;
 const videos = dados.site.videos_na_home === false ? [] : cards.filter((c) => c.video && !c.encerrado && naHome.includes(c));
 const temDestaque = naHome.some((c) => c.destaque && !c.encerrado);
 const categoriasHome = CATEGORIAS.filter((cat) => naHome.some((c) => c.categoria === cat));
