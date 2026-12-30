@@ -23,7 +23,7 @@ t("Instagram @anapetriz só no rodapé, sem competir com o botão do grupo", (pv
 t("sem travessão nem destinos proibidos", !/[\u2014\u2013]/.test(pv.html) && !/pinterest|youtube|facebook|tiktok\.com\/@/i.test(pv.html.replace(/<noscript>.*?<\/noscript>/g, "")));
 const hosts = new Set([...pv.html.matchAll(/href="https:\/\/([^\/"]+)/g)].map((m) => m[1]));
 t("links externos só de Instagram, grupo e Shopee", [...hosts].every((h) => ["www.instagram.com", "chat.whatsapp.com", "s.shopee.com.br", "garimposociety.linkdivulgador.com.br"].includes(h)));
-t("aviso de comissão e critério presentes", /Os links são meus: eu ganho comissão/.test(pv.html) && /Eu só mostro o que eu garimpei de verdade/.test(pv.html));
+t("aviso de comissão e critério presentes", /Eu ganho comissão quando você compra pelo meu link/.test(pv.html) && /Eu só mostro o que eu garimpei de verdade/.test(pv.html));
 t("Pixel no head e CSP liberando a Meta", /<script src="\/assets\/pixel\.js" data-pixel="\d+"><\/script>\n<\/head>/.test(pv.html) && /pixel\.js/.test(fs.readFileSync(path.join(pv.out, "privacidade", "index.html"), "utf8")) && /connect-src https:\/\/www\.facebook\.com/.test(fs.readFileSync(path.join(pv.out, "_headers"), "utf8")));
 const sp = clone(); sp.site.pixel.aprovado = false; const semPx = build(sp);
 t("sem aprovação: sem Pixel, sem rede para terceiros", semPx.status === 0 && !/pixel\.js|facebook|fbq/.test(semPx.html) && /connect-src 'none'/.test(fs.readFileSync(path.join(semPx.out, "_headers"), "utf8")));
@@ -31,7 +31,7 @@ const files = []; (function w(d) { for (const e of fs.readdirSync(d, { withFileT
 t("nenhum arquivo passa de 25 MiB", files.every((f) => fs.statSync(f).size < 25 * 1048576) && files.length < 20000);
 
 const sv = JSON.parse(JSON.stringify(real)); sv.site.videos_na_home = !semVideos; const bs = build(sv);
-t("home real: sem seção de vídeos, com o link dos achados de hoje", bs.status === 0 && !/<video|Meus <em>/.test(bs.html) && /Ver os achados de hoje<\/a>/.test(bs.html) && /principalmente de <strong>skincare e cabelo/.test(bs.html));
+t("home real: sem seção de vídeos, com o link dos achados de hoje", bs.status === 0 && !/<video|Meus <em>/.test(bs.html) && /Ver os achados da semana<\/a>/.test(bs.html) && /principalmente de <strong>skincare e cabelo/.test(bs.html));
 
 // 2) regras
 let d = clone(); d.itens.find((i) => i.n === 15).ativo = true; b = build(d);
@@ -63,7 +63,7 @@ t("vídeos: só os 4 da seleção da home", (pv.html.match(/<article class="vcar
 
 // 2c) topo novo
 const topo = (pv.html.match(/<section class="topo"[\s\S]*?<\/section>/) || [""])[0];
-const ordem = ["topo-foto", "oi, amiga! eu sou a Analu", "Skincare e cabelo com preço bom", "Eu garimpo Shopee", "Quero entrar no grupo grátis", "é grátis · só ofertas, sem bate-papo · sai quando quiser", "Cupom explicado</h3>", "Só o que eu indicaria</h3>", "Aviso de preço bom</h3>", "com carinho, Analu"].map((x) => topo.indexOf(x));
+const ordem = ["topo-foto", "oi, amiga! eu sou a Analu", "Pare de pagar caro em skincare e cabelo", "Quero entrar no grupo grátis", "é grátis · só ofertas, sem bate-papo · sai quando quiser", "Cupom explicado</h3>", "Só o que eu indicaria</h3>", "Aviso de preço bom</h3>", "com carinho, Analu"].map((x) => topo.indexOf(x));
 t("topo: tudo presente e na ordem pedida", ordem.every((i, k) => i >= 0 && (k === 0 || i > ordem[k - 1])));
 t("topo: botão leva ao link do grupo, em nova aba", /<a class="btn big cta" href="https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]+" target="_blank"/.test(topo));
 t("topo: sem número inventado, vaga, contador ou depoimento", !/restam|vagas|\d+\s*mil|mulheres|membros|depoimento|últimas|[0-9]+ pessoas/i.test(topo));
